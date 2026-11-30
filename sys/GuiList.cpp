@@ -72,6 +72,7 @@ Thing_implement (GuiList, GuiControl, 0);
 	// Quem chamou foi a função on_dropFiles() em motifEmulator.cpp, que é o callback do evento WM_DROPFILES da janela principal do Praat
 	#include <praatP.h> // pra ter acesso à função praat_newWithFile()
 	#include <praat_script.h> // para ter acesso à função praat_executeCommand()
+	#include <RecentFiles.h>
 	void _GuiWinList_handleDragDrop(GuiObject widget, HDROP hDrop) {
 		// This functions has a couple functionalities.  If you pass in 0xFFFFFFFF
 		// in the second parameter then it returns the count of how many filers were
