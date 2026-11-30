@@ -126,10 +126,15 @@ Thing_implement (GuiList, GuiControl, 0);
 			// }	
 
 			// TODO impleentar lista de arquvios recentes para reabertura posteriro
+			// TODO verficicar extensão do arquivo e chamar a função de leitura correta (Sound_readFromFFmpegWindows, Sound_readFromFFmpegLinux, Sound_readFromFFmpegMacOS, etc)
+			// TODO implementar função de leitura de arquivos de áudio usando ffmpeg (Sound_readFromFFmpegWindows, Sound_readFromFFmpegLinux, Sound_readFromFFmpegMacOS, etc
+			// TODO implementar função de leitura de arquivos de vídeo usando ffmpeg (Video_readFromFFmpegWindows, Video_readFromFFmpegLinux, Video_readFromFFmpegMacOS, etc
+			// TODO implementar função de leitura de arquivos de imagem usando ffmpeg (Image_readFromFFmpegWindows, Image_readFromFFmpegLinux, Image_readFromFFmpegMacOS, etc	 
 			
 			// /* outra forma de criar objeto e colocar na lista de objetos da janela principal */
-			autoDaata result = Sound_readFromFFmpegWindows2(file, 44100.0, 1);
-			// autoDaata result = Data_readFromFile (file);
+			// autoDaata result = Sound_readFromFFmpegWindows2(file, 44100.0, 1);
+			
+			autoDaata result = Data_readFromFile (file);
 			// // cria objeto e coloca na lista, com nome base do arquivo
 			// 1. Obtém "arquivo.mp4" e cria uma cópia mutável em UTF-32
 			autostring32 nomeBase = Melder_dup(MelderFile_name(file));
