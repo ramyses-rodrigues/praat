@@ -8,8 +8,9 @@
 // e outras funções
 constexpr integer MAX_RECENT_FILES = 10;
 
-autoDaata Sound_readFromFFmpegWindows(MelderFile , double , integer );
-autoDaata Sound_readFromFFmpegWindows2(MelderFile , double , integer );
+autoDaata Sound_readFromFFmpegWindows(MelderFile inputPath, double sampleRate = 44100.0, integer channels = 1);
+autoDaata Sound_readFromFFmpegWindows2(MelderFile inputPath, double sampleRate = 44100.0, integer channels = 1);
+// autoDaata Sound_readWithFFmpegFallback(MelderFile inputPath, double sampleRate = 44100.0, integer channels = 1);
 
 // Adiciona um arquivo ao topo da lista de recentes e salva no disco
 void RecentFiles_add(MelderFile file);

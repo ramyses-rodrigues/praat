@@ -4,6 +4,9 @@
 #include <vector>
 #include <string>
 #include <cstdio>
+#include "GuiP.h"
+#include <future>
+
 
 static std::vector<std::u32string> s_recentPaths;
 static std::vector<std::u32string> s_activeMenuTitles;
@@ -82,7 +85,7 @@ autoDaata Sound_readFromFFmpegWindows(MelderFile inputPath, double sampleRate, i
 }
 
 autoDaata Sound_readFromFFmpegWindows2(MelderFile inputPath, double sampleRate, integer channels) {
-    try {
+   try {
         // Verifica se o FFmpeg está presente no sistema (incluído no PATH do Windows)
         if (!isFFmpegAvailable()) {
             Melder_throw(U"O FFmpeg não foi encontrado no sistema. Instale-o ou adicione-o ao PATH do Windows.");
@@ -187,6 +190,19 @@ autoDaata Sound_readFromFFmpegWindows2(MelderFile inputPath, double sampleRate, 
     } catch (MelderError) {
         Melder_clearError();
         return autoDaata();
+    }
+}
+
+autoDaata Sound_readWithFFmpegFallback (MelderFile inputPath, double sampleRate = 44100.0, integer channels = 1) {
+     try {
+        // 1. Tenta o leitor nativo do Praat (WAV, AIFF, FLAC, MP3, OGG, etc.)
+        return Sound_readFromSoundFile (inputPath);
+    } catch (MelderError) {
+        // Limpa o erro do Praat para tentar a conversão
+        Melder_clearError ();
+
+        // 2. Chama o FFmpeg via sistema e lê diretamente para memória
+        return Sound_readFromFFmpegWindows2(inputPath, sampleRate, channels);
     }
 }
 
@@ -490,4 +506,91 @@ void RecentFiles_add(MelderFile file) {
 void RecentFiles_installMenu() {
     RecentFiles_load();
     RecentFiles_refreshMenu();
+}
+
+// Ramyses: manipular o arrastar e soltar (drag and drop). 
+// Quem chamou foi a função on_dropFiles() em motifEmulator.cpp, que é o callback do evento WM_DROPFILES da janela principal do Praat
+void _GuiWinList_handleDragDrop(GuiObject widget, HDROP hDrop) {
+    // This functions has a couple functionalities.  If you pass in 0xFFFFFFFF
+    // in the second parameter then it returns the count of how many filers were
+    // drag and dropped.  Otherwise, the function fills in the szName string
+    // array with the current file being queried.
+    const int count = DragQueryFile (hDrop, 0xFFFFFFFF, nullptr, MAX_PATH);
+
+    // varre todos os arquivos para exibição
+    TCHAR szName[MAX_PATH];
+
+    MelderString MelderstrFiles32[count], MeldershowString32;
+    for (int i = 0; i < count; i++) {
+        DragQueryFile (hDrop, i, szName, MAX_PATH);
+        MelderstrFiles32[i].string = (char32*) Melder_peekWto32(szName);
+        MelderString_append(& MeldershowString32, Melder_integer(i + 1), U" - ", MelderstrFiles32[i].string, U"\n");		
+    } 
+
+    Melder_warning (U"Arquivos recebidos: \n", MeldershowString32.string);
+    
+    // Agora, carrega todos os arquivos na lista de objetos do praat
+    structMelderFile fileS;     // aloca memória
+    MelderFile file = &fileS;   // cria ponteiro para a struct
+    MelderString command = {};  // para construir o comando de leitura do arquivo, usando a função praat_executeCommand() e o script de comandos do praat (praat_script.h)
+    bool status = FALSE;
+    for (int i = 0; i < count; i++) {
+
+        Melder_pathToFile (MelderstrFiles32[i].string, file);
+        MelderString_empty (&command);
+        
+        // adiciona arquivo na objectList através de comandos de script (arquivo praat_script.h)
+        // MelderString_append (&command, U"runSystem: ");
+        // MelderString_append (&command, U"ffmpeg -y -i """, file->path, U"""");		
+        // MelderString_append (&command, U" -vn -ac 1 -ar 44100 """ , file->path, U""".wav");			
+        // MelderString_append (&command, U"Read from file... ", file->path, U".wav");
+
+        // No C++ do Praat, literais de string usam o prefixo U"..." (char32_t)
+        // conststring32 entrada = file->path; 
+        // autostring32 saida = file->path + autostring32(U".wav");
+
+        // Melder_system (U"ffmpeg -y -i \"", entrada, U"\" -vn -ac 1 -ar 44100 \"", saida, U"\"");
+
+        // // cria e insere os objetos na lista usando scripts
+        // MelderString_append (&command, U"Read from file... ", file->path);			
+        // try {
+        // 	if (!praat_executeCommand (nullptr, command.string)) {
+        // 		Melder_warning (U"Não foi possível ler o arquivo ", file->path, U". Verifique se o formato do arquivo é suportado e se o caminho está correto.");
+        // 		continue; // pula para o próximo arquivo	
+        // 	};	
+        // } catch (MelderError) {
+        // 	Melder_warning (U"Erro ao construir o comando para ler o arquivo ", file->path, U". Verifique se o formato do arquivo é suportado e se o caminho está correto.");
+        // 	continue; // pula para o próximo arquivo
+        // }	
+
+        // TODO impleentar lista de arquvios recentes para reabertura posteriro
+        // TODO verficicar extensão do arquivo e chamar a função de leitura correta (Sound_readFromFFmpegWindows, Sound_readFromFFmpegLinux, Sound_readFromFFmpegMacOS, etc)
+        // TODO implementar função de leitura de arquivos de áudio usando ffmpeg (Sound_readFromFFmpegWindows, Sound_readFromFFmpegLinux, Sound_readFromFFmpegMacOS, etc
+        // TODO implementar função de leitura de arquivos de vídeo usando ffmpeg (Video_readFromFFmpegWindows, Video_readFromFFmpegLinux, Video_readFromFFmpegMacOS, etc
+        // TODO implementar função de leitura de arquivos de imagem usando ffmpeg (Image_readFromFFmpegWindows, Image_readFromFFmpegLinux, Image_readFromFFmpegMacOS, etc	 
+        
+        // /* outra forma de criar objeto e colocar na lista de objetos da janela principal */
+        // autoDaata result = Sound_readFromFFmpegWindows2(file, 44100.0, 1);
+        
+        // autoDaata result = Data_readFromFile (file);
+        autoDaata result = Sound_readWithFFmpegFallback(file, 44100.0, 1);
+        // // cria objeto e coloca na lista, com nome base do arquivo
+        // 1. Obtém "arquivo.mp4" e cria uma cópia mutável em UTF-32
+        autostring32 nomeBase = Melder_dup(MelderFile_name(file));
+
+        // 2. Localiza o último ponto e substitui por terminador nulo para remover a extensão
+        char32* ponto = str32rchr(nomeBase.get(), U'.');
+        if (ponto && ponto != nomeBase.get()) {
+            *ponto = U'\0';
+        }
+
+        praat_newWithFile (result.move (), file, nomeBase.get());   // result nulifies here
+        praat_updateSelection(); // já executado dentro de praat_executeCommand(...)
+        UpdateWindow(widget ->window);			
+    }
+
+    // Finally, we destroy the HDROP handle so the extra memory
+    // allocated by the application is released.
+    DragFinish (hDrop);
+    
 }
